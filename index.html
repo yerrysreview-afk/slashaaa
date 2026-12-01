@@ -182,7 +182,7 @@ addEventListener('keydown',unlock);
 /* ---------- network (authoritative game server) ---------- */
 // Address of the game server's WebSocket, e.g. 'wss://slasha.example.com/ws'.
 // Leave empty when the page is served by server.js itself (same host, /ws).
-const GAME_SERVER='';
+const GAME_SERVER='wss://slasha-nds.onrender.com/ws';
 function serverUrl(){if(GAME_SERVER)return GAME_SERVER;if(/^https?:$/.test(location.protocol))return(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws';return''}
 function netTest(done){const u=serverUrl();if(!u||!window.WebSocket)return done(null);let ws,fin=false,t0=now();
 const end=r=>{if(fin)return;fin=true;try{ws.close()}catch(e){}done(r)};
