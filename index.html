@@ -187,7 +187,7 @@ function serverUrl(){if(GAME_SERVER)return GAME_SERVER;if(/^https?:$/.test(locat
 function netTest(done){const u=serverUrl();if(!u||!window.WebSocket)return done(null);let ws,fin=false,t0=now();
 const end=r=>{if(fin)return;fin=true;try{ws.close()}catch(e){}done(r)};
 try{ws=new WebSocket(u)}catch(e){return done(null)}
-ws.onopen=()=>{t0=now();ws.send(JSON.stringify({t:'ping'}))};ws.onmessage=()=>end({ok:true,ms:Math.round(now()-t0)});ws.onerror=()=>end({ok:false});ws.onclose=()=>end({ok:false});setTimeout(()=>end({ok:false}),6000)}
+ws.onopen=()=>end({ok:true,ms:Math.round(now()-t0)});ws.onerror=()=>end({ok:false});ws.onclose=()=>end({ok:false});setTimeout(()=>end({ok:false}),6000)}
 
 /* ---------- accounts, profile, ranks ---------- */
 // Paste the config object from Firebase console (Project settings > Your apps > Web app). See FIREBASE_SETUP.md.
