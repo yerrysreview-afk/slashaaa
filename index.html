@@ -679,6 +679,7 @@ async function online(code,opt){
     case'joined':isHost=!!m.host;status(isHost?'Waiting for opponent':'Connecting…');
       if(opt&&opt.mm&&isHost)setTimeout(()=>{if(net===myNet&&!oppId&&phase==='wait')opt.mm()},8000+Math.random()*6000);break;
     case'full':status('Room is full');if(opt&&opt.mm)opt.mm();break;
+    case'self':status("You can't duel yourself in ranked");if(opt&&opt.mm)opt.mm();break;
     case'err':status(String(m.msg||'Error'));break;
     case'peer':{const h=m.hello||{};oppId='srv';if(!isHost&&'rk' in h)rkd=h.rk!==0;
       oppProf={name:cleanName(h.name),cc:/^[A-Z]{2}$/.test(h.cc)?h.cc:'',uid:typeof h.uid==='string'?h.uid.slice(0,64):null,elo:+h.elo||null,av:okAv(h.av)?h.av:''};setNames();status('Connected!');break}
