@@ -97,7 +97,7 @@ const $=s=>document.querySelector(s),cv=$('#c'),cx=cv.getContext('2d'),ov=$('#ov
 let W,H,D;function rs(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;cx.setTransform(D,0,0,D,0,0)}
 addEventListener('resize',rs);rs();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),now=()=>performance.now();
-let sq=0,gs=0,gk=0,ackd=0;const HP=600,ST=260;let mstats={dealt:0,taken:0,par:0,cmb:0,ex:0,c3:0},prevS=null,chain=[],pus=[],hN=0,hNext=0,puClaims=new Set(),spN=0,spNext=0,oppHealUntil=0,isHost=false;
+let readFail=false;let sq=0,gs=0,gk=0,ackd=0;const HP=600,ST=260;let mstats={dealt:0,taken:0,par:0,cmb:0,ex:0,c3:0},prevS=null,chain=[],pus=[],hN=0,hNext=0,puClaims=new Set(),spN=0,spNext=0,oppHealUntil=0,isHost=false;
 let phase='menu',mode='',round=0,net=null,myId=null,oppId=null,oppRdy=0,cdEnd=0,fightT=0,botNext=0;
 let me,opp,marks,pops,rings,fades,flash,shake,stats,last,ptr=null,ghost={m:600,o:600};
 function reset(){sq=gs=gk=ackd=0;prevS=null;chain=[];pus=[];hN=0;hNext=0;puClaims=new Set();spN=0;spNext=0;me={hp:HP,st:ST,guard:false,gT:0,gx:0,gy:0,ex:false,last:0,rdy:0};opp={hp:HP};marks=[];pops=[];rings=[];fades=[];flash=0;shake=0;stats={dealt:0,n:0};last=null;ptr=null;ghost={m:HP,o:HP}}
@@ -200,7 +200,7 @@ const COUNTRIES='TZ Tanzania,KE Kenya,UG Uganda,RW Rwanda,BI Burundi,ET Ethiopia
 const newProf=n=>({name:cleanName(n)||'Player',cc:'',av:'',tag:'',blocked:[],hist:[],med:{},vs:[],riv:{},tw:[],elo:1000,rated:0,played:0,wins:0,losses:0,ranks:{S:0,A:0,B:0,C:0,D:0,E:0,F:0}});
 function mergeProf(d){const b=newProf();return Object.assign(b,d||{},{ranks:Object.assign(b.ranks,(d&&d.ranks)||{})})}
 function loadGuest(){let d=null;try{d=JSON.parse(localStorage.getItem('slasha_guest'))}catch(e){}prof=mergeProf(d);if(!d)prof.name='Guest';acct=null}
-function saveProf(){if(deleting)return;if(acct&&db)db.collection('users').doc(acct.uid).set(prof,{merge:true}).catch(()=>{});else try{localStorage.setItem('slasha_guest',JSON.stringify(prof))}catch(e){}}
+function saveProf(){if(deleting||readFail)return;if(acct&&db)db.collection('users').doc(acct.uid).set(prof,{merge:true}).catch(()=>{});else try{localStorage.setItem('slasha_guest',JSON.stringify(prof))}catch(e){}}
 function rankOf(win){const m=mstats,t=m.dealt+m.taken,sc=Math.round(45*(t?m.dealt/t:0)+(win?25:0)+Math.min(15,m.par*3)+Math.min(10,m.cmb*2.5)+Math.max(0,5-m.ex*2.5));return{s:sc,l:sc>=85?'S':sc>=72?'A':sc>=60?'B':sc>=48?'C':sc>=36?'D':sc>=24?'E':'F'}}
 function eloNew(r,o,w,n){const k=n<10?40:24,e=1/(1+Math.pow(10,(o-r)/400));return Math.max(100,Math.round(r+k*(w-e)))}
 function recordMatch(win,rk,x){prof.played++;if(win)prof.wins++;else prof.losses++;if(rk)prof.ranks[rk]=(prof.ranks[rk]||0)+1;
@@ -213,11 +213,16 @@ function fbInit(){try{if(FIREBASE_CONFIG&&window.firebase){firebase.initializeAp
 const okUser=u=>u.emailVerified||u.providerData.some(p=>p.providerId==='google.com');
 function authErr(e){const c=e&&e.code||'';return({'auth/email-already-in-use':'That email already has an account.','auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'Wrong email or password.','auth/weak-password':'Password needs at least 6 characters.','auth/invalid-email':'Check the email address.','auth/too-many-requests':'Too many tries. Wait a moment.','auth/popup-closed-by-user':'','auth/cancelled-popup-request':'','auth/unauthorized-domain':'This site is not authorised in Firebase yet.'})[c]??((e&&e.message)||'Something went wrong.')}
 async function authState(u){
-if(!u){acct=null;stopSocial();if(!guest&&!holdScreen)splash();return}
+if(!u){acct=null;readFail=false;stopSocial();if(!guest&&!holdScreen)splash();return}
 if(!okUser(u)){if(!holdScreen)verifyScreen(u);return}
 acct={uid:u.uid,email:u.email||''};guest=false;let d=null;
-try{const sn=await db.collection('users').doc(u.uid).get();d=sn.exists?sn.data():null}catch(e){}
-prof=mergeProf(d);if(!d){prof.name=cleanName(u.displayName||(u.email||'').split('@')[0])||'Player';saveProf()}
+let rdOk=false;
+for(let i=0;i<3&&!rdOk;i++){try{const sn=await db.collection('users').doc(u.uid).get();d=sn.exists?sn.data():null;rdOk=true}catch(e){await new Promise(r=>setTimeout(r,700*(i+1)))}}
+prof=mergeProf(d);
+if(!rdOk){/* read FAILED (network): never treat as a new player and never save over the real profile */
+readFail=true;prof.name=cleanName(u.displayName||(u.email||'').split('@')[0])||'Player';
+const uid=u.uid,again=async()=>{if(!acct||acct.uid!==uid||!readFail)return;try{const sn=await db.collection('users').doc(uid).get();if(sn.exists){prof=mergeProf(sn.data());readFail=false;if(phase==='menu'&&!holdScreen)menu();return}readFail=false;saveProf();return}catch(e){setTimeout(again,6000)}};setTimeout(again,6000)}
+else if(!d){prof.name=cleanName(u.displayName||(u.email||'').split('@')[0])||'Player';saveProf()}
 if(!prof.cc){try{const pc=localStorage.getItem('slasha_pcc');if(pc&&/^[A-Z]{2}$/.test(pc)){prof.cc=pc;localStorage.removeItem('slasha_pcc');saveProf()}}catch(e){}}
 ensureTag();startSocial();
 if(!holdScreen)menu()}
