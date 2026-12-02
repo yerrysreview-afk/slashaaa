@@ -19,6 +19,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .hud{position:fixed;left:0;right:0;padding:0 16px;pointer-events:none}
 #top{top:0;padding-top:calc(env(safe-area-inset-top,0px) + 12px)}
 #bot{bottom:0;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
+.nb{display:inline-flex;align-items:flex-end;gap:2px;height:11px;margin-left:8px;vertical-align:-1px;letter-spacing:0}
+.nb i{display:block;width:3px;border-radius:1px;background:rgba(0,0,0,.16)}
+.nb i:nth-child(1){height:3px}.nb i:nth-child(2){height:5px}.nb i:nth-child(3){height:7px}.nb i:nth-child(4){height:9px}.nb i:nth-child(5){height:11px}
+.nb.g i.on{background:#2fa84f}.nb.y i.on{background:#e0a800}.nb.r i.on{background:#e5121b}
 .lab{font-size:10px;letter-spacing:.3em;color:var(--mute);margin:0 0 5px;display:flex;justify-content:space-between}
 .bar{position:relative;height:8px;background:var(--track);overflow:hidden}
 .bar.s{height:4px;margin-top:6px}
@@ -207,7 +211,11 @@ function recordMatch(win,rk,x){prof.played++;if(win)prof.wins++;else prof.losses
 if(acct&&rkd&&oppProf&&oppProf.uid&&oppProf.elo){const ot=titleOf(prof.elo);prof.elo=eloNew(prof.elo,oppProf.elo,win?1:0,prof.rated);prof.rated++;const nt=titleOf(prof.elo);if(TTL.indexOf(nt)>TTL.indexOf(ot))setTimeout(()=>{const e=document.createElement('div');e.id='mt';e.innerHTML=`<div><div style="font-size:9px;letter-spacing:.15em;color:#d4a017">PROMOTED</div><b>${nt.k} ${nt.n}</b></div>`;document.body.appendChild(e);setTimeout(()=>e.remove(),3800)},1200)}
 if(x){const h=Array.isArray(prof.hist)?prof.hist:[];h.unshift({t:Date.now(),u:(oppProf&&oppProf.uid)||'',n:(oppProf&&oppProf.name)||'',c:(oppProf&&oppProf.cc)||'',w:win?1:0,s:x.m+'-'+x.o,r:rk||'',f:x.f?1:0});prof.hist=h.slice(0,40)}
 saveProf()}
-function lab(sel,name,cc,av){const el=document.querySelector(sel+' .lab span');if(el)el.innerHTML=(okAv(av)?`<img class="av" src="${av}" alt="">`:'')+esc((flag(cc)?flag(cc)+' ':'')+name)}
+const netLv={};
+const rttLv=ms=>ms<=0?0:ms<=120?5:ms<=200?4:ms<=320?3:ms<=500?2:1;
+function nbHTML(sel){const n=netLv[sel]|0;if(!n)return'';const c=n>=4?'g':n>=2?'y':'r';return`<b class="nb ${c}" aria-hidden="true">${[1,2,3,4,5].map(i=>`<i${i<=n?' class="on"':''}></i>`).join('')}</b>`}
+function setNet(sel,n){if((netLv[sel]|0)===n)return;netLv[sel]=n;const el=document.querySelector(sel+' .lab span');if(!el)return;const b=el.querySelector('.nb');if(b)b.remove();const t=nbHTML(sel);if(t)el.insertAdjacentHTML('beforeend',t)}
+function lab(sel,name,cc,av){const el=document.querySelector(sel+' .lab span');if(el)el.innerHTML=(okAv(av)?`<img class="av" src="${av}" alt="">`:'')+esc((flag(cc)?flag(cc)+' ':'')+name)+(mode==='online'?nbHTML(sel):'')}
 function setNames(){lab('#top',oppProf&&oppProf.name?oppProf.name.toUpperCase():'OPPONENT',oppProf&&oppProf.cc,oppProf&&oppProf.av);lab('#bot',acct&&prof?prof.name.toUpperCase():'YOU',acct&&prof&&prof.cc,prof&&prof.av)}
 function fbInit(){try{if(FIREBASE_CONFIG&&window.firebase){firebase.initializeApp(FIREBASE_CONFIG);auth=firebase.auth();db=firebase.firestore();return true}}catch(e){}return false}
 const okUser=u=>u.emailVerified||u.providerData.some(p=>p.providerId==='google.com');
@@ -663,7 +671,7 @@ async function online(code,opt){
   const status=msg=>{const el=$('#wmsg');if(el)el.textContent=msg};
   const url=serverUrl();
   if(!url||!window.WebSocket){status('Game server is not configured');return}
-  let ws=null,closed=false;
+  let ws=null,closed=false,rtt=0,lastPong=now();netLv['#top']=netLv['#bot']=0;
   const send=o=>{try{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}catch(e){}};
   const myNet=net={
     presence(p){if(p&&p.rdy>0)send({t:'rdy',r:p.rdy})},
@@ -673,7 +681,9 @@ async function online(code,opt){
   const hello={rk:rkd?1:0,name:acct?prof.name:'',cc:acct?prof.cc:'',uid:acct?acct.uid:null,elo:prof.elo,av:acct?(prof.av||''):''};
   try{ws=new WebSocket(url)}catch(e){status('Could not reach the game server');return}
   const to=setTimeout(()=>{if(!closed&&ws&&ws.readyState!==1){status('Could not reach the game server');if(opt&&opt.mm)opt.mm()}},12000);
-  ws.onopen=()=>{clearTimeout(to);status('Joining…');send({t:'join',room:code,hello})};
+  ws.onopen=()=>{clearTimeout(to);status('Joining…');send({t:'join',room:code,hello});lastPong=now();
+    const pg=()=>{if(closed||net!==myNet){clearInterval(pt);return}send({t:'ping',c:now(),rtt:Math.round(rtt)});if(now()-lastPong>6000){rtt=9999;setNet('#bot',1)}};
+    const pt=setInterval(pg,2000);pg()};
   ws.onerror=()=>{};
   ws.onclose=()=>{clearTimeout(to);if(closed||net!==myNet)return;
     if(phase==='fight'||phase==='count'){end(false,true)}
@@ -693,7 +703,8 @@ async function online(code,opt){
       else if(phase==='wait'){status('Opponent left');if(opt&&opt.mm&&!isHost)opt.mm()}
       else if(phase==='over'){const b=$('#rm');if(b){b.textContent='Opponent left';b.disabled=true}}break;
     case'go':if(phase==='wait'||phase==='over'){countdown();cdEnd=now()+(+m.cd||3000)}break;
-    case'st':onState(m);break;
+    case'pong':{const r=now()-(+m.c||now());lastPong=now();rtt=rtt&&rtt<9999?rtt*.6+r*.4:r;setNet('#bot',rttLv(rtt));break}
+    case'st':if('or' in m)setNet('#top',rttLv(+m.or));onState(m);break;
     case'hit':onHit(m);break;
     case'res':result(m);break;
     case'pu':puMsg(m);break;
