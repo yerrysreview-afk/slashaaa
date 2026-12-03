@@ -717,7 +717,7 @@ function check(){}
 function receive(d,p){let o='hit',dm=d;const t=now();playSlash();
 if(me.guard){if(t-me.gT<220){o='parry';dm=0;me.st=Math.min(ST,me.st+14);rings.push({x:me.gx,y:me.gy,t,k:2});pops.push({x:me.gx,y:me.gy-40,s:'PARRY',c:'#000',t});buzz(15)}
 else{o='block';dm=Math.round(d*.2);me.st-=d*.6;rings.push({x:me.gx,y:me.gy,t,k:1});if(me.st<=0){me.st=0;breakGuard()}}}
-if(o!=='hit')playBlock();mstats.taken+=dm;if(o==='parry')mstats.par++;me.hp=Math.max(0,me.hp-dm);me.last=t;
+if(o!=='hit')playBlock();mstats.taken+=dm;if(o==='parry')mstats.par++;me.hp=Math.max(0,me.hp-dm);
 if(dm>0&&p.length>1){marks.push({p,w:3+dm*.55,t});flash=Math.max(flash,Math.min(1,dm/22));shake=Math.max(shake,dm*.55);buzz(Math.round(dm*2.5))}
 if(me.hp<=0)end(false);
 return{o,dmg:dm,hp:me.hp}}
@@ -727,7 +727,7 @@ function onHit(m){if(phase!=='fight'&&phase!=='count')return;const t=now(),o=m.o
 if(o==='parry'){rings.push({x:me.gx,y:me.gy,t,k:2});pops.push({x:me.gx,y:me.gy-40,s:'PARRY',c:'#000',t});buzz(15)}
 else if(o==='block'){rings.push({x:me.gx,y:me.gy,t,k:1})}
 if(o!=='hit')playBlock();mstats.taken+=dm;if(o==='parry')mstats.par++;
-me.hp=clamp(+m.hp,0,HP);if(sq<=0||ackd>=sq)me.st=clamp(+m.st,0,ST);me.last=t;
+me.hp=clamp(+m.hp,0,HP);if(sq<=0||ackd>=sq)me.st=clamp(+m.st,0,ST);
 const p=(Array.isArray(m.p)?m.p:[]).slice(0,24).map(a=>[clamp(+a[0]||0,-.2,1.2),clamp(+a[1]||0,-.2,1.2)]);
 if(dm>0&&p.length>1){marks.push({p,w:3+dm*.55,t});flash=Math.max(flash,Math.min(1,dm/22));shake=Math.max(shake,dm*.55);buzz(Math.round(dm*2.5))}
 if(m.brk&&me.guard)breakGuard();if(me.hp<=0)end(false)}
@@ -913,15 +913,15 @@ function frame(){const t=now(),dt=Math.min(.05,(t-prev)/1000);prev=t;
 if(phase==='count'&&t>=cdEnd){phase='fight';fightT=t;botNext=t+1500;check()}
 if(phase==='fight'||phase==='count'){
  if(me.guard){me.st-=7*dt;if(me.st<=0){me.st=0;breakGuard()}}
- else if(!(ptr&&ptr.mode==='slash')&&t-me.last>600){me.st=Math.min(ST,me.st+20*dt)}
- if(me.ex&&me.st>=ST*.25)me.ex=false;
+ else if(!(ptr&&ptr.mode==='slash')&&t-me.last>600){me.st=Math.min(ST,me.st+26*dt)}
+ if(me.ex&&me.st>2)me.ex=false;
  if(phase==='fight'){puTick();botTick(t)}}
 // canvas
 cx.clearRect(0,0,W,H);cx.fillStyle='#fff';cx.fillRect(0,0,W,H);
 if(KOI.complete&&KOI.naturalWidth){const ks=Math.min(W,H)*.6;cx.save();cx.globalAlpha=.08;cx.drawImage(KOI,(W-ks)/2,(H-ks)/2,ks,ks);cx.restore()}
 cx.save();if(shake>.2){cx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.86}else shake=0;
 puDraw(t);
-marks=marks.filter(m=>t-m.t<4000);for(const m of marks){const age=Math.min(1,(t-m.t)/160),pts=m.p.map(q=>({x:q[0]*W,y:q[1]*H}));ribbon(pts,m.w*(1+(1-age)*1.2),'#e5121b',1)}
+marks=marks.filter(m=>t-m.t<2000);for(const m of marks){const age=Math.min(1,(t-m.t)/160),pts=m.p.map(q=>({x:q[0]*W,y:q[1]*H}));ribbon(pts,m.w*(1+(1-age)*1.2),'#e5121b',1)}
 for(let i=fades.length-1;i>=0;i--){const f=fades[i],a=1-(t-f.t)/320;if(a<=0){fades.splice(i,1);continue}ribbon(f.pts,f.w,'#000',a)}
 if(ptr&&ptr.mode==='slash'){const pw=Math.min(ptr.len/(unit()*1.2),1);ribbon(ptr.pts,3+pw*9,'#000',1)}
 if(me.guard){const a=Math.min(1,(t-me.gT)/120),pa=t-me.gT<220;cx.beginPath();cx.arc(me.gx,me.gy,36*a+4,0,7);cx.lineWidth=pa?3:1.5;cx.strokeStyle='#000';cx.stroke();
