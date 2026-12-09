@@ -112,7 +112,7 @@ profile:['profile'],leaderboard:['leaderboard'],friends:['friends'],history:['hi
 win:['win1','win2','win3','wl1','wl2'],loss:['loss1','loss2','wl1','wl2']},artI={};
 function setArt(p){const a=ARTP[p];if(!a){ov.className='';return}
 let i=artI[p];i=i===undefined?Math.floor(Math.random()*a.length):(i+1)%a.length;artI[p]=i;
-ov.className='art';ov.style.setProperty('--ao',p==='tour'?'.3':p==='profile'?'.13':p==='osama'||p==='armor'?'.17':p==='link'?'.12':'.09');ov.style.setProperty('--asz',p==='link'?'min(96vw,72vh) auto':'contain');ov.style.setProperty('--art','url("'+ART[a[i]]+'")')}
+ov.className='art';ov.style.setProperty('--ao',p==='tour'?'.1':p==='profile'?'.13':p==='osama'||p==='armor'?'.17':p==='link'?'.12':'.09');ov.style.setProperty('--asz',p==='link'?'min(96vw,72vh) auto':'contain');ov.style.setProperty('--art','url("'+ART[a[i]]+'")')}
 const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}};
 
 /* ---------- sound ---------- */
