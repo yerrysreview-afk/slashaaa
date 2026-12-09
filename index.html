@@ -500,7 +500,7 @@ const row=(i,t,m,d)=>`<div style="display:flex;gap:12px;align-items:center;text-
 const sec=(t,d)=>`<div style="text-align:left;margin:7px 0"><b style="color:var(--ink);letter-spacing:.14em">${t}</b><div style="text-transform:none;letter-spacing:.02em;font-size:11.5px;line-height:1.4;margin-top:2px">${d}</div></div>`;
 ov.innerHTML=`<h1 style="font-size:26px">How to play</h1><div style="max-width:330px;max-height:70vh;overflow-y:auto;touch-action:pan-y;padding:0 4px;-webkit-overflow-scrolling:touch">`
 +sec('SLASH','Swipe across the screen. Longer, faster swipes hit harder but cost more stamina.')
-+sec('GUARD','Press and hold to block most of the damage, at the cost of stamina. Hold right as a hit lands to PARRY: no damage and you regain stamina.')
++sec('GUARD','Press and hold to block most of the damage, at the cost of stamina. Hold right as a hit lands to PARRY: no damage, you regain stamina, and the damage your opponent intended is deflected back at them.')
 +sec('STAMINA','It refills when you rest. At zero you are exhausted and cannot act until a little stamina returns. A broken guard exhausts you too.')
 +sec('GREEN LIFE','When either fighter falls to a quarter of their health, a green life emblem appears for both players, up to three times each round. The first to tap it restores 30% of the health they have lost and 50% of their stamina.')
 +sec('BLUE FLAME','A blue flame appears up to three times each round, and fades after a few seconds. The first to tap it restores 70% of their stamina.')
@@ -744,6 +744,7 @@ function receive(d,p){let o='hit',dm=d;const t=now();playSlash();
 if(me.guard){if(t-me.gT<220){o='parry';dm=0;me.st=Math.min(ST,me.st+14);rings.push({x:me.gx,y:me.gy,t,k:2});pops.push({x:me.gx,y:me.gy-40,s:'PARRY',c:'#000',t});buzz(15)}
 else{o='block';dm=Math.round(d*.2);me.st-=d*.6;rings.push({x:me.gx,y:me.gy,t,k:1});if(me.st<=0){me.st=0;breakGuard()}}}
 if(o!=='hit')playBlock();mstats.taken+=dm;if(o==='parry')mstats.par++;me.hp=Math.max(0,me.hp-dm);
+if(o==='parry'&&d>0){opp.hp=Math.max(0,opp.hp-d);mstats.dealt+=d;stats.dealt+=d;const e=last||{x:W/2,y:H/2};pops.push({x:e.x,y:e.y,s:'REFLECTED -'+d,c:'#e5121b',t,big:true});buzz(25);if(opp.hp<=0)end(true)}
 if(dm>0&&p.length>1){marks.push({p,w:3+dm*.55,t});flash=Math.max(flash,Math.min(1,dm/22));shake=Math.max(shake,dm*.55);buzz(Math.round(dm*2.5))}
 if(me.hp<=0)end(false);
 return{o,dmg:dm,hp:me.hp}}
@@ -753,6 +754,7 @@ function onHit(m){if(phase!=='fight'&&phase!=='count')return;const t=now(),o=m.o
 if(o==='parry'){rings.push({x:me.gx,y:me.gy,t,k:2});pops.push({x:me.gx,y:me.gy-40,s:'PARRY',c:'#000',t});buzz(15)}
 else if(o==='block'){rings.push({x:me.gx,y:me.gy,t,k:1})}
 if(o!=='hit')playBlock();mstats.taken+=dm;if(o==='parry')mstats.par++;
+if(o==='parry'&&+m.rf>0){const rf=+m.rf,e=last||{x:W/2,y:H/2};mstats.dealt+=rf;stats.dealt+=rf;opp.hp=clamp(+m.oh,0,HP);pops.push({x:e.x,y:e.y,s:'REFLECTED -'+rf,c:'#e5121b',t,big:true});buzz(25)}
 me.hp=clamp(+m.hp,0,HP);if(sq<=0||ackd>=sq)me.st=clamp(+m.st,0,ST);
 const p=(Array.isArray(m.p)?m.p:[]).slice(0,24).map(a=>[clamp(+a[0]||0,-.2,1.2),clamp(+a[1]||0,-.2,1.2)]);
 if(dm>0&&p.length>1){marks.push({p,w:3+dm*.55,t});flash=Math.max(flash,Math.min(1,dm/22));shake=Math.max(shake,dm*.55);buzz(Math.round(dm*2.5))}
@@ -769,7 +771,8 @@ if(r.cb&&r.cb.name){mstats.cmb++;if(r.cb.n>=3)mstats.c3=1;pops.push({x:clamp(e.x
 if((r.ack|0)>=sq){me.st=clamp(+r.st,0,ST);me.ex=!!r.ex}}if(r.o==='block'||r.o==='parry')playBlock();const t=now(),e=last||{x:W/2,y:H/2};
 const dmg=+r.d||0;stats.dealt+=dmg;
 pops.push({x:e.x,y:e.y,s:r.o==='parry'?'PARRIED':r.o==='block'?'BLOCKED '+dmg:'-'+dmg,c:r.o==='hit'?'#000':'#8a8a8a',t,big:r.o==='hit'});
-if(r.o==='hit')buzz(12);if(opp.hp<=0)end(true)}
+if(r.o==='parry'&&+r.rf>0){const rf=+r.rf;me.hp=clamp(+r.ph,0,HP);mstats.taken+=rf;pops.push({x:e.x,y:Math.max(60,e.y-45),s:'REFLECTED -'+rf,c:'#e5121b',t,big:true});flash=Math.max(flash,Math.min(1,rf/22));shake=Math.max(shake,rf*.55);buzz(Math.round(rf*2.5))}
+if(r.o==='hit')buzz(12);if(opp.hp<=0)end(true);else if(me.hp<=0)end(false)}
 function send(d,p){if(mode==='online'){net&&net.emit('hit',{to:oppId,d,p})}else{
 const g=Math.random()<LVL[lvl].blk,ap=g?Math.round(d*.2):d;opp.hp=Math.max(0,opp.hp-ap);
 setTimeout(()=>{if(phase==='fight')result({o:g?'block':'hit',d:ap,hp:opp.hp})},50+Math.random()*70)}}
