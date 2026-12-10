@@ -502,7 +502,7 @@ const row=(i,t,m,d)=>`<div style="display:flex;gap:12px;align-items:center;text-
 const sec=(t,d)=>`<div style="text-align:left;margin:7px 0"><b style="color:var(--ink);letter-spacing:.14em">${t}</b><div style="text-transform:none;letter-spacing:.02em;font-size:11.5px;line-height:1.4;margin-top:2px">${d}</div></div>`;
 ov.innerHTML=`<h1 style="font-size:26px">How to play</h1><div style="max-width:330px;max-height:70vh;overflow-y:auto;touch-action:pan-y;padding:0 4px;-webkit-overflow-scrolling:touch">`
 +sec('SLASH','Swipe across the screen. Longer, faster swipes hit harder but cost more stamina.')
-+sec('GUARD','Press and hold to block most of the damage. Holding guard slowly restores stamina, though each blocked hit still costs some. Hold right as a hit lands to PARRY: no damage, you regain stamina, and the damage your opponent intended is deflected back at them.')
++sec('GUARD','Press and hold to block most of the damage. Holding guard slowly restores stamina, though each blocked hit still costs some, and the 3rd strike in a row breaks your guard and leaves you exhausted. Hold right as a hit lands to PARRY: no damage, you regain stamina, and the damage your opponent intended is deflected back at them.')
 +sec('STAMINA','It refills when you rest. At zero you are exhausted and cannot act until a little stamina returns. A broken guard exhausts you too.')
 +sec('GREEN LIFE','When either fighter falls to a quarter of their health, a green life emblem appears for both players, up to three times each round. The first to tap it restores 30% of the health they have lost and 50% of their stamina.')
 +sec('BLUE FLAME','A blue flame appears up to three times each round, and fades after a few seconds. The first to tap it restores 70% of their stamina.')
@@ -743,8 +743,8 @@ function check(){}
 
 /* ---------- combat ---------- */
 function receive(d,p){let o='hit',dm=d;const t=now();playSlash();
-if(me.guard){if(t-me.gT<220){o='parry';dm=0;me.st=Math.min(ST,me.st+14);rings.push({x:me.gx,y:me.gy,t,k:2});pops.push({x:me.gx,y:me.gy-40,s:'PARRY',c:'#000',t});buzz(15)}
-else{o='block';dm=Math.round(d*.2);me.st-=d*.6;rings.push({x:me.gx,y:me.gy,t,k:1});if(me.st<=0){me.st=0;breakGuard()}}}
+if(me.guard){if(t-me.gT<220){o='parry';dm=0;me.bk=0;me.st=Math.min(ST,me.st+14);rings.push({x:me.gx,y:me.gy,t,k:2});pops.push({x:me.gx,y:me.gy-40,s:'PARRY',c:'#000',t});buzz(15)}
+else{o='block';dm=Math.round(d*.2);me.st-=d*.6;me.bk=(me.bk||0)+1;rings.push({x:me.gx,y:me.gy,t,k:1});if(me.bk>=3){me.st=Math.min(me.st,ST*.2);me.bk=0;me.st=Math.max(0,me.st);pops.push({x:me.gx,y:me.gy-40,s:'GUARD BREAK',c:'#e5121b',t,big:true});breakGuard()}else if(me.st<=0){me.st=0;breakGuard()}}}
 if(o!=='hit')playBlock();mstats.taken+=dm;if(o==='parry')mstats.par++;me.hp=Math.max(0,me.hp-dm);
 if(o==='parry'&&d>0){opp.hp=Math.max(0,opp.hp-d);mstats.dealt+=d;stats.dealt+=d;const e=last||{x:W/2,y:H/2};pops.push({x:e.x,y:e.y,s:'REFLECTED -'+d,c:'#e5121b',t,big:true});buzz(25);if(opp.hp<=0)end(true)}
 if(dm>0&&p.length>1){marks.push({p,w:3+dm*.55,t});flash=Math.max(flash,Math.min(1,dm/22));shake=Math.max(shake,dm*.55);buzz(Math.round(dm*2.5))}
@@ -760,7 +760,7 @@ if(o==='parry'&&+m.rf>0){const rf=+m.rf,e=last||{x:W/2,y:H/2};mstats.dealt+=rf;s
 me.hp=clamp(+m.hp,0,HP);if(sq<=0||ackd>=sq)me.st=clamp(+m.st,0,ST);
 const p=(Array.isArray(m.p)?m.p:[]).slice(0,24).map(a=>[clamp(+a[0]||0,-.2,1.2),clamp(+a[1]||0,-.2,1.2)]);
 if(dm>0&&p.length>1){marks.push({p,w:3+dm*.55,t});flash=Math.max(flash,Math.min(1,dm/22));shake=Math.max(shake,dm*.55);buzz(Math.round(dm*2.5))}
-if(m.brk&&me.guard)breakGuard();if(me.hp<=0)end(false)}
+if(m.brk&&me.guard){pops.push({x:me.gx,y:me.gy-40,s:'GUARD BREAK',c:'#e5121b',t,big:true});breakGuard()}if(me.hp<=0)end(false)}
 function onState(m){if(phase!=='fight'&&phase!=='count')return;
 me.hp=clamp(+m.hp,0,HP);opp.hp=clamp(+m.oh,0,HP);ackd=m.ack|0;gk=m.gk|0;
 if(ackd>=sq){me.st=clamp(+m.st,0,ST);me.ex=!!m.ex}else if(m.ex&&!me.ex){me.ex=true}
@@ -775,8 +775,9 @@ const dmg=+r.d||0;stats.dealt+=dmg;
 pops.push({x:e.x,y:e.y,s:r.o==='parry'?'PARRIED':r.o==='block'?'BLOCKED '+dmg:'-'+dmg,c:r.o==='hit'?'#000':'#8a8a8a',t,big:r.o==='hit'});
 if(r.o==='parry'&&+r.rf>0){const rf=+r.rf;me.hp=clamp(+r.ph,0,HP);mstats.taken+=rf;pops.push({x:e.x,y:Math.max(60,e.y-45),s:'REFLECTED -'+rf,c:'#e5121b',t,big:true});flash=Math.max(flash,Math.min(1,rf/22));shake=Math.max(shake,rf*.55);buzz(Math.round(rf*2.5))}
 if(r.o==='hit')buzz(12);if(opp.hp<=0)end(true);else if(me.hp<=0)end(false)}
+let botBk=0,botBrk=0;
 function send(d,p){if(mode==='online'){net&&net.emit('hit',{to:oppId,d,p})}else{
-const g=Math.random()<LVL[lvl].blk,ap=g?Math.round(d*.2):d;opp.hp=Math.max(0,opp.hp-ap);
+const t0=now(),g=t0>botBrk&&Math.random()<LVL[lvl].blk,ap=g?Math.round(d*.2):d;if(g){if(++botBk>=3){botBk=0;botBrk=t0+1500}}else botBk=0;opp.hp=Math.max(0,opp.hp-ap);
 setTimeout(()=>{if(phase==='fight')result({o:g?'block':'hit',d:ap,hp:opp.hp})},50+Math.random()*70)}}
 function botTick(t){if(mode==='practice'&&phase==='fight'){for(const q of pus.slice()){if(q.botAt&&t>=q.botAt){puDel(q);puResolve(q);if(q.k==='h')opp.hp=Math.min(HP,opp.hp+Math.round((HP-opp.hp)*.3));puGone(q)}}}
 if(mode!=='practice'||phase!=='fight'||t<botNext)return;const L=LVL[lvl];
@@ -945,6 +946,7 @@ let prev=now();
 function frame(){const t=now(),dt=Math.min(.05,(t-prev)/1000);prev=t;
 if(phase==='count'&&t>=cdEnd){phase='fight';fightT=t;botNext=t+1500;check()}
 if(phase==='fight'||phase==='count'){
+ if(!me.guard)me.bk=0;
  if(me.guard){me.st=Math.min(ST,me.st+3.5*dt)}
  else if(!(ptr&&ptr.mode==='slash')&&t-me.last>600){me.st=Math.min(ST,me.st+26*dt)}
  if(me.ex&&me.st>2)me.ex=false;
