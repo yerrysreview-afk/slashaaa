@@ -712,7 +712,8 @@ async function online(code,opt){
     emit(type,data){send(Object.assign({t:type},data))},
     destroy(){closed=true;try{if(ws)ws.close()}catch(e){}ws=null}
   };
-  const hello={rk:rkd?1:0,name:acct?prof.name:'',cc:acct?prof.cc:'',uid:acct?acct.uid:null,elo:prof.elo,av:acct?(prof.av||''):'',ik:myInk()};
+  let tok='';if(myInk()!=='black'&&acct&&auth&&auth.currentUser){try{tok=await auth.currentUser.getIdToken()}catch(e){}}
+  const hello={tok,rk:rkd?1:0,name:acct?prof.name:'',cc:acct?prof.cc:'',uid:acct?acct.uid:null,elo:prof.elo,av:acct?(prof.av||''):'',ik:myInk()};
   try{ws=new WebSocket(url)}catch(e){status('Could not reach the game server');return}
   const to=setTimeout(()=>{if(!closed&&ws&&ws.readyState!==1){status('Could not reach the game server');if(opt&&opt.mm)opt.mm()}},12000);
   ws.onopen=()=>{clearTimeout(to);status('Joining…');send({t:'join',room:code,hello});lastPong=now();
