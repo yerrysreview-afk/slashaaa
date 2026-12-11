@@ -713,7 +713,7 @@ async function online(code,opt){
     destroy(){closed=true;try{if(ws)ws.close()}catch(e){}ws=null}
   };
   let tok='';if(myInk()!=='black'&&acct&&auth&&auth.currentUser){try{tok=await auth.currentUser.getIdToken()}catch(e){}}
-  const hello={tok,rk:rkd?1:0,name:acct?prof.name:'',cc:acct?prof.cc:'',uid:acct?acct.uid:null,elo:prof.elo,av:acct?(prof.av||''):'',ik:myInk()};
+  const hello={tok,br:(prof&&prof.br)||'sumi',rk:rkd?1:0,name:acct?prof.name:'',cc:acct?prof.cc:'',uid:acct?acct.uid:null,elo:prof.elo,av:acct?(prof.av||''):'',ik:myInk()};
   try{ws=new WebSocket(url)}catch(e){status('Could not reach the game server');return}
   const to=setTimeout(()=>{if(!closed&&ws&&ws.readyState!==1){status('Could not reach the game server');if(opt&&opt.mm)opt.mm()}},12000);
   ws.onopen=()=>{clearTimeout(to);status('Joining…');send({t:'join',room:code,hello});lastPong=now();
@@ -732,7 +732,7 @@ async function online(code,opt){
     case'self':status("You can't duel yourself in ranked");if(opt&&opt.mm)opt.mm();break;
     case'err':status(String(m.msg||'Error'));break;
     case'peer':{const h=m.hello||{};oppId='srv';if(!isHost&&'rk' in h)rkd=h.rk!==0;
-      oppProf={name:cleanName(h.name),cc:/^[A-Z]{2}$/.test(h.cc)?h.cc:'',uid:typeof h.uid==='string'?h.uid.slice(0,64):null,elo:+h.elo||null,av:okAv(h.av)?h.av:'',ik:h.ik in INK?h.ik:'black'};setNames();status('Connected!');break}
+      oppProf={name:cleanName(h.name),cc:/^[A-Z]{2}$/.test(h.cc)?h.cc:'',uid:typeof h.uid==='string'?h.uid.slice(0,64):null,elo:+h.elo||null,av:okAv(h.av)?h.av:'',ik:h.ik in INK?h.ik:'black',br:h.br in BRUSHES?h.br:'sumi'};setNames();status('Connected!');break}
     case'left':isHost=!!m.host;oppId=null;
       if(phase==='fight'||phase==='count')end(true,true);
       else if(phase==='wait'){status('Opponent left');if(opt&&opt.mm&&!isHost)opt.mm()}
@@ -766,7 +766,7 @@ if(o!=='hit')playBlock();mstats.taken+=dm;if(o==='parry')mstats.par++;
 if(o==='parry'&&+m.rf>0){const rf=+m.rf,e=last||{x:W/2,y:H/2};mstats.dealt+=rf;stats.dealt+=rf;opp.hp=clamp(+m.oh,0,HP);pops.push({x:e.x,y:e.y,s:'REFLECTED -'+rf,c:'#e5121b',t,big:true});buzz(25)}
 me.hp=clamp(+m.hp,0,HP);if(sq<=0||ackd>=sq)me.st=clamp(+m.st,0,ST);
 const p=(Array.isArray(m.p)?m.p:[]).slice(0,24).map(a=>[clamp(+a[0]||0,-.2,1.2),clamp(+a[1]||0,-.2,1.2)]);
-if(dm>0&&p.length>1){marks.push({p,w:3+dm*.55,t,ik:m.ik in INK?m.ik:(oppProf&&oppProf.ik)});flash=Math.max(flash,Math.min(1,dm/22));shake=Math.max(shake,dm*.55);buzz(Math.round(dm*2.5))}
+if(dm>0&&p.length>1){marks.push({p,w:3+dm*.55,t,ik:m.ik in INK?m.ik:(oppProf&&oppProf.ik),br:m.br in BRUSHES?m.br:((oppProf&&oppProf.br)||'sumi')});flash=Math.max(flash,Math.min(1,dm/22));shake=Math.max(shake,dm*.55);buzz(Math.round(dm*2.5))}
 if(m.brk&&me.guard){pops.push({x:me.gx,y:me.gy-40,s:'GUARD BREAK',c:'#e5121b',t,big:true});breakGuard()}if(me.hp<=0)end(false)}
 function onState(m){if(phase!=='fight'&&phase!=='count')return;
 me.hp=clamp(+m.hp,0,HP);opp.hp=clamp(+m.oh,0,HP);ackd=m.ack|0;gk=m.gk|0;
@@ -986,7 +986,7 @@ cx.clearRect(0,0,W,H);cx.fillStyle='#fff';cx.fillRect(0,0,W,H);
 {const BG=prof&&prof.cv==='wave'?WAVE:KOI;if(BG.complete&&BG.naturalWidth){const ks=Math.min(W,H)*.6,r=BG.naturalWidth/BG.naturalHeight,dw=r>1?ks:ks*r,dh=r>1?ks/r:ks;cx.save();cx.globalAlpha=.08;cx.drawImage(BG,(W-dw)/2,(H-dh)/2,dw,dh);cx.restore()}}
 cx.save();if(shake>.2){cx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.86}else shake=0;
 puDraw(t);
-marks=marks.filter(m=>t-m.t<2000);for(const m of marks){const age=Math.min(1,(t-m.t)/160),pts=m.p.map(q=>({x:q[0]*W,y:q[1]*H}));ribbon(pts,m.w*(1+(1-age)*1.2),m.ik==='gold'?INK.gold:m.ik==='purple'?'#d49ac4':'#e5121b',1)}
+marks=marks.filter(m=>t-m.t<2000);for(const m of marks){const age=Math.min(1,(t-m.t)/160),pts=m.p.map(q=>({x:q[0]*W,y:q[1]*H}));drawBrush(m.br||'sumi',pts,m.w*(1+(1-age)*1.2),m.ik==='gold'?INK.gold:m.ik==='purple'?'#d49ac4':'#e5121b',1,cx)}
 for(let i=fades.length-1;i>=0;i--){const f=fades[i],age=t-f.t;if(age>950){fades.splice(i,1);continue}
  if(age<150)ribbon(f.pts,f.w,INK[myInk()],1-age/150);
  const gk=Math.min(1,age/120),ga=.2*gk*(1-Math.max(0,(age-120)/830));
