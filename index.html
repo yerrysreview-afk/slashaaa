@@ -207,11 +207,13 @@ const COUNTRIES='TZ Tanzania,KE Kenya,UG Uganda,RW Rwanda,BI Burundi,ET Ethiopia
 const newProf=n=>({name:cleanName(n)||'Player',cc:'',av:'',tag:'',blocked:[],hist:[],med:{},vs:[],riv:{},tw:[],cv:'koi',br:'sumi',ink:'black',elo:1000,rated:0,played:0,wins:0,losses:0,ranks:{S:0,A:0,B:0,C:0,D:0,E:0,F:0}});
 function mergeProf(d){const b=newProf();return Object.assign(b,d||{},{ranks:Object.assign(b.ranks,(d&&d.ranks)||{})})}
 function loadGuest(){let d=null;try{d=JSON.parse(localStorage.getItem('slasha_guest'))}catch(e){}prof=mergeProf(d);if(!d)prof.name='Guest';acct=null}
-function saveProf(){if(deleting||readFail)return;if(acct&&db)db.collection('users').doc(acct.uid).set(prof,{merge:true}).catch(()=>{});else try{localStorage.setItem('slasha_guest',JSON.stringify(prof))}catch(e){}}
+function saveProf(){if(deleting||readFail)return;if(acct&&db){const{elo,rated,...rest}=prof;db.collection('users').doc(acct.uid).set(rest,{merge:true}).catch(()=>{})}else try{localStorage.setItem('slasha_guest',JSON.stringify(prof))}catch(e){}}
 function rankOf(win){const m=mstats,t=m.dealt+m.taken,sc=Math.round(45*(t?m.dealt/t:0)+(win?25:0)+Math.min(15,m.par*3)+Math.min(10,m.cmb*2.5)+Math.max(0,5-m.ex*2.5));return{s:sc,l:sc>=80?'S':sc>=72?'A':sc>=60?'B':sc>=48?'C':sc>=36?'D':sc>=24?'E':'F'}}
 function eloNew(r,o,w,n){const k=n<10?40:24,e=1/(1+Math.pow(10,(o-r)/400));return Math.max(100,Math.round(r+k*(w-e)))}
+function promoToast(nt){setTimeout(()=>{const e=document.createElement('div');e.id='mt';e.innerHTML=`<div><div style="font-size:9px;letter-spacing:.15em;color:#d4a017">PROMOTED</div><b>${nt.k} ${nt.n}</b></div>`;document.body.appendChild(e);setTimeout(()=>e.remove(),3800)},1200)}
+function ratingFromServer(m){if(!acct||!(m.e>0))return;const ot=titleOf(prof.elo);prof.elo=m.e|0;prof.rated=m.r|0;prof.pavg=prof.rated?+((prof.par||0)/prof.rated).toFixed(2):0;const nt=titleOf(prof.elo);if(TTL.indexOf(nt)>TTL.indexOf(ot))promoToast(nt);setTimeout(osamaSync,1200)}
 function recordMatch(win,rk,x){if(rkd){prof.played++;if(win)prof.wins++;else prof.losses++;if(rk)prof.ranks[rk]=(prof.ranks[rk]||0)+1}
-if(acct&&rkd&&oppProf&&oppProf.uid&&oppProf.elo){const ot=titleOf(prof.elo);prof.elo=eloNew(prof.elo,oppProf.elo,win?1:0,prof.rated);prof.rated++;prof.par=(prof.par||0)+(mstats.par||0);prof.pavg=+(prof.par/prof.rated).toFixed(2);const nt=titleOf(prof.elo);if(TTL.indexOf(nt)>TTL.indexOf(ot))setTimeout(()=>{const e=document.createElement('div');e.id='mt';e.innerHTML=`<div><div style="font-size:9px;letter-spacing:.15em;color:#d4a017">PROMOTED</div><b>${nt.k} ${nt.n}</b></div>`;document.body.appendChild(e);setTimeout(()=>e.remove(),3800)},1200)}
+if(acct&&rkd&&oppProf&&oppProf.uid)prof.par=(prof.par||0)+(mstats.par||0);
 if(x){const h=Array.isArray(prof.hist)?prof.hist:[];h.unshift({t:Date.now(),u:(oppProf&&oppProf.uid)||'',n:(oppProf&&oppProf.name)||'',c:(oppProf&&oppProf.cc)||'',w:win?1:0,s:x.m+'-'+x.o,r:rk||'',f:x.f?1:0,k:rkd?1:0});prof.hist=h.slice(0,40)}
 saveProf();if(acct&&rkd&&oppProf&&oppProf.uid)setTimeout(osamaSync,2500)}
 const netLv={};
@@ -260,7 +262,7 @@ $('#rs').onclick=()=>{const b=$('#rs');b.disabled=true;u.sendEmailVerification()
 $('#ot').onclick=()=>{auth.signOut()}}
 function profileScreen(){closeChat();phase='menu';ov.className='';setArt('profile');const p=prof,st=(l,v)=>`<div style="flex:1"><div style="font-size:20px;font-weight:700;color:var(--ink)">${v}</div><div style="font-size:9px">${l}</div></div>`,has=okAv(p.av);
 ov.innerHTML=`<h1 style="font-size:26px">Profile</h1><div style="max-width:300px;max-height:46vh;overflow-y:auto;touch-action:pan-y;padding:0 4px"><button class="avb" id="av" aria-label="Profile icon"${has?` style="background-image:url(${p.av})"`:''}>${has?'':'<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/></svg>'}</button><div style="display:flex;justify-content:center;gap:4px;margin:4px 0 8px"><button class="lk" id="avi">${has?'Change icon':'Import icon'}</button>${has?'<button class="lk" id="avr">Remove</button>':''}</div><p style="text-transform:none;margin:0 0 8px">${acct?esc(acct.email):'Guest · stats are saved on this device only'}</p><input class="ti" id="pn" maxlength="16" placeholder="Player name" value="${esc(p.name)}"><select class="ti" id="pc" style="margin-top:8px"><option value="">Nationality</option>${cOpts(p.cc)}</select><div style=\"font-size:9px;margin:14px 0 4px\">GAME BACKGROUND</div><div id=\"cvs\" style=\"display:flex;gap:10px;justify-content:center\">${[['koi',KOI.src],['wave',WAVE.src]].map(x=>`<button data-cv=\"${x[0]}\" aria-label=\"${x[0]}\" style=\"width:64px;min-height:64px;height:64px;padding:6px;box-sizing:border-box;${(p.cv==='wave'?'wave':'koi')===x[0]?'border:2px solid #000':'border:1px solid #ccc'}\"><img src=\"${x[1]}\" alt=\"\" style=\"width:100%;height:100%;object-fit:contain;pointer-events:none\"></button>`).join('')}</div><div style="font-size:9px;margin:14px 0 4px">BRUSHSTROKE</div><div id="brs" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:320px;margin:0 auto">${BR_LIST.map(b=>`<button data-br="${b[0]}" aria-label="${b[1]}" style="width:auto;min-height:0;height:auto;margin:0;padding:8px 2px;font-size:10px;box-sizing:border-box;${(p.br||'sumi')===b[0]?'border:2px solid #000':'border:1px solid #ccc'}">${b[1]}</button>`).join('')}</div><div style="font-size:9px;margin:14px 0 4px">INK</div><div id="inks" style="display:flex;gap:10px;justify-content:center">${Object.keys(INK).map(k=>`<button data-ink="${k}" aria-label="${k==='purple'?'Ceremonial purple':k==='gold'?'Gold':'Black'}" style="width:44px;height:44px;min-height:0;margin:0;padding:0;border-radius:50%;box-sizing:border-box;background:${k==='gold'?'radial-gradient(circle at 30% 30%,#fff8b0,#ffcc00 55%,#e6a800)':INK[k]};position:relative"></button>`).join('')}</div><div id="inkh" style="font-size:8px;margin-top:4px;opacity:.6"></div><div style="display:flex;gap:6px;margin:16px 0 8px">${st('DUELS',p.played)}${st('WINS',p.wins)}${st('LOSSES',p.losses)}${st('WIN %',p.played?Math.round(p.wins/p.played*100)+'%':'–')}</div>${acct?`<div style="margin:6px 0"><span style="font-size:22px;font-weight:700;color:var(--ink)">${p.elo}</span><div style="font-size:9px">RATING</div><div id="tb" style="margin-top:4px">${titleBadge(p.elo,1)}</div></div>`:''}${medalGrid()}<div style="font-size:9px;margin-top:10px">PERFORMANCE RANKS</div><div style="display:flex;gap:4px;margin:6px 0">${['S','A','B','C','D','E','F'].map(k=>`<div style="flex:1"><div style="font-size:18px;font-weight:700;color:var(--red)">${k}</div><div style="color:var(--ink);font-weight:700">${p.ranks[k]||0}</div></div>`).join('')}</div><button class="lk" id="da" style="margin-top:14px;color:var(--red)">${acct?'Delete account':'Delete saved data'}</button></div><button class="p" id="sv">Save</button><div class="row2"><button class="hf" id="fr">Friends${attn()?'<i class="dot"></i>':''}</button><button class="hf" id="hs">History</button></div><div class="row2"><button class="hf" id="lb">Leaderboard</button><button class="hf" id="so">${acct?'Sign out':'Sign in'}</button></div><button id="bk">Back</button>`;
-if(acct)topUid().then(u=>{const e=$('#tb');amOsama=!!(u&&u===acct.uid);if(typeof paintInk==='function')paintInk();if(e&&u&&u===acct.uid)e.innerHTML=osamaBadge(1)});
+if(acct)topUid().then(u=>{const e=$('#tb');osamaUid=u||'-';if(typeof paintInk==='function')paintInk();if(e&&u&&u===acct.uid)e.innerHTML=osamaBadge(1)});
 const keep=()=>{const n=cleanName($('#pn').value);if(n)p.name=n;const c=$('#pc').value;if(c)p.cc=c};
 const pick=()=>{keep();pickAvatar(d=>{if(!d)return;p.av=d;saveProf();profileScreen()})};
 $('#av').onclick=pick;$('#avi').onclick=pick;if($('#avr'))$('#avr').onclick=()=>{keep();p.av='';saveProf();profileScreen()};
@@ -275,14 +277,18 @@ $('#sv').onclick=()=>{const c=$('#pc').value;if(acct&&!c){$('#sv').textContent='
 $('#da').onclick=()=>{keep();deleteScreen()};$('#fr').onclick=()=>{keep();friendsScreen()};$('#hs').onclick=()=>{keep();historyScreen()};
 $('#lb').onclick=leaderboard;$('#bk').onclick=()=>{keep();if(acct&&!prof.cc){nationScreen();return}saveProf();menu()};
 $('#so').onclick=()=>{if(acct){guest=false;acct=null;loadGuest();auth.signOut()}else{guest=false;splash()}}}
-async function osamaSync(){if(typeof db==='undefined'||!db||!acct)return 0;
-try{const sn=await db.collection('users').orderBy('elo','desc').limit(20).get();let top=null;sn.forEach(d=>{if(!top&&(d.data().rated||0)>0)top={id:d.id,u:d.data()}});if(!top)return 1;
-const cur=db.collection('osama').doc('current');
-await db.runTransaction(async tx=>{const c=await tx.get(cur),t=Date.now();if(c.exists&&c.data().uid===top.id)return;
-if(c.exists){const o=c.data();tx.set(db.collection('osama').doc('r_'+o.from+'_'+o.uid),{uid:o.uid,name:o.name||'',cc:o.cc||'',from:o.from,to:t})}
-tx.set(cur,{uid:top.id,name:top.u.name||'',cc:top.u.cc||'',from:t})});return 1}catch(e){return 0}}
+async function osamaSync(){try{const u=serverUrl();if(!u)return 0;const r=await fetch(u.replace(/^ws/,'http').replace(/\/ws$/,'/osama-sync'),{method:'POST'}),j=await r.json();return j.ok?1:0}catch(e){return 0}}
 const fmtDur=ms=>{const m=Math.floor(ms/6e4),h=Math.floor(m/60),d=Math.floor(h/24);return d?d+'d '+(h%24)+'h':h?h+'h '+(m%60)+'m':Math.max(1,m)+'m'};
-const lbRow=(i,mid,val,sub,me)=>`<div style="display:flex;gap:8px;align-items:center;text-align:left;padding:7px 4px;border-bottom:1px solid #eee;${me?'background:#fff1f1':''}"><b style="width:26px;color:var(--ink)">${i}</b><span style="flex:1;color:var(--ink);text-transform:none;letter-spacing:.02em">${mid}</span><span style="color:var(--red);font-weight:700">${val}</span><span style="font-size:10px;width:48px;text-align:right">${sub}</span></div>`;
+async function showProfile(uid){if(!/^[A-Za-z0-9]{1,64}$/.test(uid||''))return;const old=document.getElementById('pfm');if(old)old.remove();const box=document.createElement('div');box.id='pfm';box.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:12px';box.innerHTML='<div id="pfc" style="background:#fff;color:#14110f;width:min(360px,94vw);max-height:88vh;overflow-y:auto;touch-action:pan-y;padding:16px;border:1px solid #000;text-transform:none;letter-spacing:.02em;text-align:left"><p style="margin:0">Loading…</p></div>';document.body.appendChild(box);box.onclick=e=>{if(e.target===box)box.remove()};
+const d=await getUser(uid);let top='';try{top=await topUid()}catch(e){}if(!box.isConnected)return;
+const pl=d.played||0,pct=pl?Math.round(100*(d.wins||0)/pl)+'%':'–',R=d.ranks||{},M=d.med||{},ms=MD.filter(x=>M[x.id]),st=(l,v)=>`<div style="flex:1;min-width:70px;border:1px solid #ddd;padding:6px;text-align:center"><div style="font-size:8px;letter-spacing:.1em;text-transform:uppercase;opacity:.7">${l}</div><b style="font-size:15px">${v}</b></div>`;
+$('#pfc').innerHTML=`<div style="display:flex;gap:10px;align-items:center">${avImg(d.av)}<div style="flex:1"><b style="font-size:16px">${flag(d.cc)} ${esc(d.name||'Player')}</b><div style="margin-top:4px">${top===uid?osamaBadge(1):titleBadge(d.elo)}</div></div></div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">${st('Rating',d.elo||1000)}${st('Rated duels',d.rated||0)}${st('Wins–Losses',(d.wins||0)+'–'+(d.losses||0))}${st('Win rate',pct)}${st('Avg parries',d.pavg?(+d.pavg).toFixed(2):'–')}</div>
+<div style="font-size:9px;letter-spacing:.1em;margin:12px 0 4px">PERFORMANCE RANKS</div><div style="display:flex;gap:4px">${['S','A','B','C','D','E','F'].map(k=>`<div style="flex:1;border:1px solid #ddd;padding:4px 0;text-align:center"><b>${k}</b><div style="font-size:11px">${R[k]||0}</div></div>`).join('')}</div>
+<div style="font-size:9px;letter-spacing:.1em;margin:12px 0 4px">MEDALS · ${ms.length} / ${MD.length}</div>${ms.length?`<div style="display:flex;flex-wrap:wrap;gap:8px">${ms.map(x=>`<div class="md" style="min-width:62px">${medalSVG(x)}<span>${x.n}</span></div>`).join('')}</div>`:'<p style="margin:4px 0;font-size:11px">No medals yet.</p>'}
+<button class="sm" id="pfx" style="margin-top:14px;width:100%">Close</button>`;$('#pfx').onclick=()=>box.remove()}
+document.addEventListener('click',e=>{if(e.target.closest('button,a,input,select,textarea'))return;const r=e.target.closest('#lbl [data-u],.fr[data-u]');if(r&&r.dataset.u)showProfile(r.dataset.u)});
+const lbRow=(i,mid,val,sub,me,u)=>`<div ${u?`data-u="${u}" `:''}style="display:flex;gap:8px;align-items:center;text-align:left;padding:7px 4px;border-bottom:1px solid #eee;${me?'background:#fff1f1;':''}${u?'cursor:pointer':''}"><b style="min-width:26px;color:var(--ink)">${i}</b><span style="flex:1;color:var(--ink);text-transform:none;letter-spacing:.02em">${mid}</span><span style="color:var(--red);font-weight:700">${val}</span><span style="font-size:10px;width:48px;text-align:right">${sub}</span></div>`;
 function leaderboard(tab){if(typeof tab!=='string')tab='rating';phase='menu';ov.className='';setArt(tab==='osama'?'osama':tab==='parry'?'armor':'leaderboard');
 ov.innerHTML=`<h1 style="font-size:26px">Leaderboard</h1><div style="display:flex;gap:6px;width:min(320px,90vw)">${[['rating','RATING'],['parry','PARRIES'],['osama','Ōsama-dono']].map(t=>`<button data-t="${t[0]}" style="flex:1;width:auto;min-width:0;min-height:36px;padding:0 4px;font-size:10px;letter-spacing:.06em${t[0]===tab?';background:#000;color:#fff':''}">${t[1]}</button>`).join('')}</div><div id="lbn" style="width:min(320px,90vw);font-size:10px;color:var(--mute);margin:6px 0 2px;text-transform:none;letter-spacing:.03em"></div><div id="lbl" style="width:min(320px,90vw);max-height:56vh;overflow-y:auto;touch-action:pan-y;font-size:12px">Loading…</div><button id="bk">Back</button>`;
 $('#bk').onclick=profileScreen;ov.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>leaderboard(x.dataset.t));
@@ -290,14 +296,13 @@ if(!db){$('#lbl').textContent='The leaderboard needs online accounts, which are 
 const fail=()=>{$('#lbl').textContent='Could not load the leaderboard.'};
 if(tab==='parry'){$('#lbn').textContent='Average parries per ranked duel (minimum 3 ranked duels)';
 db.collection('users').orderBy('pavg','desc').limit(50).get().then(sn=>{const r=[];sn.forEach(d=>{const u=d.data();if((u.rated||0)>=3&&u.pavg>0)r.push([d.id,u])});
-$('#lbl').innerHTML=r.length?r.map((x,i)=>lbRow(i+1,`${avImg(x[1].av)} ${flag(x[1].cc)} ${esc(x[1].name)}`,(+x[1].pavg).toFixed(2),(x[1].par||0)+'/'+x[1].rated,acct&&x[0]===acct.uid)).join(''):'No parry data yet. Play ranked duels to appear here.'}).catch(fail);return}
-if(tab==='osama'){$('#lbn').textContent='Everyone who has held the crown, ranked by total time as Ōsama-dono.';
-osamaSync().then(()=>db.collection('osama').orderBy('from','desc').limit(300).get()).then(sn=>{const now=Date.now(),by={};
-sn.forEach(d=>{const o=d.data();if(!o.uid)return;const e=by[o.uid]||(by[o.uid]={uid:o.uid,name:o.name,cc:o.cc,ms:0,n:0,on:false});const live=d.id==='current';e.ms+=(live?now:o.to||now)-o.from;e.n++;if(live){e.on=true;e.name=o.name;e.cc=o.cc}});
-const r=Object.values(by).sort((a,b)=>b.ms-a.ms);
-$('#lbl').innerHTML=r.length?r.map((e,i)=>lbRow(i+1,`${OSAMA_CROWN(12)} ${flag(e.cc)} ${esc(e.name)}${e.on?' <span style="font-size:9px;color:var(--red);font-weight:700">Reigning</span>':''}`,fmtDur(e.ms),'×'+e.n,acct&&e.uid===acct.uid)).join(''):'No Ōsama-dono has been recorded yet.'}).catch(()=>{$('#lbl').textContent='Reign history needs the Firestore rule for "osama".'});return}
+$('#lbl').innerHTML=r.length?r.map((x,i)=>lbRow(i+1,`${avImg(x[1].av)} ${flag(x[1].cc)} ${esc(x[1].name)}`,(+x[1].pavg).toFixed(2),(x[1].par||0)+'/'+x[1].rated,acct&&x[0]===acct.uid,x[0])).join(''):'No parry data yet. Play ranked duels to appear here.'}).catch(fail);return}
+if(tab==='osama'){$('#lbn').textContent='Every reign of Ōsama-dono, numbered, newest first. Tap a name to see their profile.';
+osamaSync().then(()=>db.collection('osama').orderBy('from','asc').limit(300).get()).then(sn=>{const now=Date.now(),L=[];sn.forEach(d=>{const o=d.data();if(!o.uid||typeof o.from!=='number')return;L.push({o,live:d.id==='current'})});
+const dt=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+$('#lbl').innerHTML=L.length?L.map((e,i)=>{const o=e.o;return lbRow('#'+(i+1),`${OSAMA_CROWN(12)} ${flag(o.cc)} ${esc(o.name)}${e.live?' <span style="font-size:9px;color:var(--red);font-weight:700">Reigning</span>':''}<br><small style="opacity:.7">${dt(o.from)} → ${e.live?'now':dt(o.to||now)}</small>`,fmtDur((e.live?now:(o.to||now))-o.from),'',acct&&o.uid===acct.uid,o.uid)}).reverse().join(''):'No Ōsama-dono has been recorded yet.'}).catch(()=>{$('#lbl').textContent='Reign history needs the Firestore rule for "osama".'});return}
 db.collection('users').orderBy('elo','desc').limit(50).get().then(sn=>{const r=[];sn.forEach(d=>{const u=d.data();if(u.rated>0)r.push([d.id,u])});
-$('#lbl').innerHTML=r.length?r.map((x,i)=>lbRow(i+1,`${avImg(x[1].av)} ${flag(x[1].cc)} ${esc(x[1].name)} ${i===0?osamaBadge():titleBadge(x[1].elo)}`,x[1].elo,(x[1].wins||0)+'-'+(x[1].losses||0),acct&&x[0]===acct.uid)).join(''):'No rated duels yet. Duels between two signed-in players are rated.'}).catch(fail)}
+$('#lbl').innerHTML=r.length?r.map((x,i)=>lbRow(i+1,`${avImg(x[1].av)} ${flag(x[1].cc)} ${esc(x[1].name)} ${i===0?osamaBadge():titleBadge(x[1].elo)}`,x[1].elo,(x[1].wins||0)+'-'+(x[1].losses||0),acct&&x[0]===acct.uid,x[0])).join(''):'No rated duels yet. Duels between two signed-in players are rated.'}).catch(fail)}
 
 /* ---------- avatars, nationality, friends, messages, history ---------- */
 const okAv=s=>typeof s==='string'&&s.length<40000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(s);
@@ -712,7 +717,8 @@ async function online(code,opt){
     emit(type,data){send(Object.assign({t:type},data))},
     destroy(){closed=true;try{if(ws)ws.close()}catch(e){}ws=null}
   };
-  let tok='';if(myInk()!=='black'&&acct&&auth&&auth.currentUser){try{tok=await auth.currentUser.getIdToken()}catch(e){}}
+  if(acct&&typeof topUid==='function'){try{osamaUid=(await topUid())||'-'}catch(e){}}
+  let tok='';if(acct&&auth&&auth.currentUser){try{tok=await auth.currentUser.getIdToken()}catch(e){}}
   const hello={tok,br:(prof&&prof.br)||'sumi',rk:rkd?1:0,name:acct?prof.name:'',cc:acct?prof.cc:'',uid:acct?acct.uid:null,elo:prof.elo,av:acct?(prof.av||''):'',ik:myInk()};
   try{ws=new WebSocket(url)}catch(e){status('Could not reach the game server');return}
   const to=setTimeout(()=>{if(!closed&&ws&&ws.readyState!==1){status('Could not reach the game server');if(opt&&opt.mm)opt.mm()}},12000);
@@ -744,6 +750,7 @@ async function online(code,opt){
     case'res':result(m);break;
     case'pu':puMsg(m);break;
     case'over':end(!!m.win);break;
+    case'elo':ratingFromServer(m);break;
     }};
 }
 function check(){}
@@ -945,9 +952,9 @@ P.closePath()};
 poly(0,.94,0,.58,true);
 const S=9;for(let q=0;q<S;q++){const o=-1.25+2.5*(q+rnd()*.7)/S,th=.09+rnd()*.14,a=rnd()*.3,b=.55+rnd()*.45;poly(a,b,o,th,true)}
 G.globalAlpha=al;G.fillStyle=col;G.fill(P,'nonzero');G.globalAlpha=1}
-const INK={black:'#000',purple:'#4b1470',gold:'#ffcc00'},INK_TEST=false;let amOsama=false;
-function inkOK(k){if(k==='black')return true;if(!(k in INK))return false;if(INK_TEST)return true;return k==='purple'?(amOsama||titleOf(prof&&prof.elo).n==='Grand Master'):(k==='gold'&&amOsama)}
-function myInk(){const k=prof&&prof.ink;return inkOK(k)?k:'black'}
+const INK={black:'#000',purple:'#4b1470',gold:'#ffcc00'},INK_TEST=false;let osamaUid='';const osamaAsk={};
+function inkOK(k){if(k==='black')return true;if(!(k in INK))return false;if(INK_TEST)return true;if(!acct)return false;return k==='purple'?titleOf(prof&&prof.elo).m>=1650:(k==='gold'&&osamaUid===acct.uid)}
+function myInk(){if(acct&&!osamaAsk[acct.uid]&&typeof topUid==='function'){osamaAsk[acct.uid]=1;topUid().then(u=>{osamaUid=u||'-'}).catch(()=>{})}const k=prof&&prof.ink;return inkOK(k)?k:'black'}
 const BR_LIST=[['sumi','Sumi'],['kasure','Kasure'],['karekare','Karekare'],['sabi','Sabi'],['hoki','Hōki'],['enso','Ensō'],['hiyaku','Hiyaku'],['boku','Boku'],['hane','Hane'],['nijimi','Nijimi'],['toge','Toge'],['kagi','Kagi']];
 function brFrame(pts){if(pts.length<40)pts=chaikin(chaikin(pts));const n=pts.length,nx=[],ny=[];for(let k=0;k<n;k++){const a=pts[Math.max(0,k-1)],b=pts[Math.min(n-1,k+1)],dx=b.x-a.x,dy=b.y-a.y,m=Math.hypot(dx,dy)||1;nx[k]=-dy/m;ny[k]=dx/m}let sd=((pts[0].x*7.13+pts[0].y*3.77)*100)>>>0;return{pts,n,nx,ny,rnd:()=>{sd=(Math.imul(sd,1664525)+1013904223)>>>0;return sd/4294967296}}}
 function band(F,P,wf,c,h,a=0,b=1){const{pts,n,nx,ny}=F,i0=Math.max(0,Math.floor(a*(n-1))),i1=Math.min(n-1,Math.ceil(b*(n-1)));if(i1-i0<1)return;const at=(k,s)=>{const t=k/(n-1),o=(c(t)+s*Math.max(0,h(t)))*wf(t);return[pts[k].x+nx[k]*o,pts[k].y+ny[k]*o]};for(let k=i0;k<=i1;k++){const q=at(k,1);k===i0?P.moveTo(q[0],q[1]):P.lineTo(q[0],q[1])}for(let k=i1;k>=i0;k--){const q=at(k,-1);P.lineTo(q[0],q[1])}P.closePath()}
@@ -987,7 +994,7 @@ cx.clearRect(0,0,W,H);cx.fillStyle='#fff';cx.fillRect(0,0,W,H);
 {const BG=prof&&prof.cv==='wave'?WAVE:KOI;if(BG.complete&&BG.naturalWidth){const ks=Math.min(W,H)*.6,r=BG.naturalWidth/BG.naturalHeight,dw=r>1?ks:ks*r,dh=r>1?ks/r:ks;cx.save();cx.globalAlpha=.08;cx.drawImage(BG,(W-dw)/2,(H-dh)/2,dw,dh);cx.restore()}}
 cx.save();if(shake>.2){cx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.86}else shake=0;
 puDraw(t);
-marks=marks.filter(m=>t-m.t<2000);for(const m of marks){const age=Math.min(1,(t-m.t)/160),pts=m.p.map(q=>({x:q[0]*W,y:q[1]*H}));drawBrush(m.br||'sumi',pts,m.w*(1+(1-age)*1.2),m.ik==='gold'?INK.gold:m.ik==='purple'?'#d49ac4':'#e5121b',1,cx)}
+marks=marks.filter(m=>t-m.t<500);for(const m of marks){const age=Math.min(1,(t-m.t)/160),pts=m.p.map(q=>({x:q[0]*W,y:q[1]*H}));drawBrush(m.br||'sumi',pts,m.w*(1+(1-age)*1.2),m.ik==='gold'?INK.gold:m.ik==='purple'?'#d49ac4':'#e5121b',Math.max(0,Math.min(1,(500-(t-m.t))/150)),cx)}
 for(let i=fades.length-1;i>=0;i--){const f=fades[i],age=t-f.t;if(age>950){fades.splice(i,1);continue}
  if(age<150)ribbon(f.pts,f.w,INK[myInk()],1-age/150);
  const gk=Math.min(1,age/120),ga=.2*gk*(1-Math.max(0,(age-120)/830));
