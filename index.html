@@ -205,11 +205,14 @@ const cleanName=t=>String(t||'').replace(/[<>&"'`]/g,'').trim().slice(0,16);
 const flag=cc=>/^[A-Z]{2}$/.test(cc||'')?String.fromCodePoint(...[...cc].map(c=>127397+c.charCodeAt(0))):'';
 const COUNTRIES='TZ Tanzania,KE Kenya,UG Uganda,RW Rwanda,BI Burundi,ET Ethiopia,SO Somalia,SS South Sudan,SD Sudan,EG Egypt,LY Libya,TN Tunisia,DZ Algeria,MA Morocco,NG Nigeria,GH Ghana,SN Senegal,CI Ivory Coast,CM Cameroon,CD DR Congo,CG Congo,AO Angola,ZM Zambia,ZW Zimbabwe,MW Malawi,MZ Mozambique,MG Madagascar,MU Mauritius,BW Botswana,NA Namibia,ZA South Africa,US United States,CA Canada,MX Mexico,BR Brazil,AR Argentina,CL Chile,CO Colombia,PE Peru,VE Venezuela,CU Cuba,JM Jamaica,GB United Kingdom,IE Ireland,FR France,DE Germany,ES Spain,PT Portugal,IT Italy,NL Netherlands,BE Belgium,CH Switzerland,AT Austria,SE Sweden,NO Norway,DK Denmark,FI Finland,PL Poland,CZ Czechia,GR Greece,TR Turkey,UA Ukraine,RO Romania,HU Hungary,RU Russia,SA Saudi Arabia,AE United Arab Emirates,QA Qatar,KW Kuwait,OM Oman,YE Yemen,IQ Iraq,IR Iran,IL Israel,JO Jordan,LB Lebanon,SY Syria,PK Pakistan,IN India,BD Bangladesh,LK Sri Lanka,NP Nepal,CN China,JP Japan,KR South Korea,KP North Korea,TW Taiwan,HK Hong Kong,MN Mongolia,TH Thailand,VN Vietnam,MY Malaysia,SG Singapore,ID Indonesia,PH Philippines,KH Cambodia,MM Myanmar,AU Australia,NZ New Zealand,KZ Kazakhstan,UZ Uzbekistan,AF Afghanistan'.split(',').map(x=>[x.slice(0,2),x.slice(3)]);
 const newProf=n=>({name:cleanName(n)||'Player',cc:'',av:'',tag:'',blocked:[],hist:[],med:{},vs:[],riv:{},tw:[],cv:'koi',br:'sumi',ink:'black',elo:1000,rated:0,played:0,wins:0,losses:0,pal:0,cbl:0,ranks:{S:0,A:0,B:0,C:0,D:0,E:0,F:0}});
-function mergeProf(d){const b=newProf();return Object.assign(b,d||{},{ranks:Object.assign(b.ranks,(d&&d.ranks)||{})})}
+function mergeProf(d){const b=newProf(),o=Object.assign(b,d||{},{ranks:Object.assign(b.ranks,(d&&d.ranks)||{})});if(o.med&&Array.isArray(o.medVoid))for(const k of o.medVoid)delete o.med[k];return o}
 function loadGuest(){let d=null;try{d=JSON.parse(localStorage.getItem('slasha_guest'))}catch(e){}prof=mergeProf(d);if(!d)prof.name='Guest';acct=null}
 function saveProf(){if(deleting||readFail)return;if(acct&&db){const{elo,rated,...rest}=prof;db.collection('users').doc(acct.uid).set(rest,{merge:true}).catch(()=>{})}else try{localStorage.setItem('slasha_guest',JSON.stringify(prof))}catch(e){}}
 function rankOf(win){const m=mstats,t=m.dealt+m.taken,sc=Math.round(45*(t?m.dealt/t:0)+(win?25:0)+Math.min(15,m.par*3)+Math.min(10,m.cmb*2.5)+Math.max(0,5-m.ex*2.5));return{s:sc,l:sc>=80?'S':sc>=72?'A':sc>=60?'B':sc>=48?'C':sc>=36?'D':sc>=24?'E':'F'}}
 function eloNew(r,o,w,n){const k=n<10?40:24,e=1/(1+Math.pow(10,(o-r)/400));return Math.max(100,Math.round(r+k*(w-e)))}
+function devId(){try{let d=localStorage.getItem('slasha_dv');if(!d){d=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('slasha_dv',d)}return d}catch(e){return''}}
+function unrNote(m){const T={limit:'Daily rated limit reached: you and this opponent have already played '+(m.n||5)+' rated duels today. You can keep competing in unrated mode. Rated duels between you unlock again tomorrow (UTC).',linked:'Rated duels between accounts on the same device are not counted. You can keep playing this duel unrated.',restricted:'Your rated duels are currently on hold. This duel is unrated.',other:'This duel is unrated.'};
+const e=document.createElement('div');e.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:70;width:min(380px,92vw);background:#14110f;color:#fff;padding:12px 14px;border:1px solid #d4a017;font-size:12px;line-height:1.45;text-align:left;text-transform:none;letter-spacing:.02em;box-shadow:0 6px 20px rgba(0,0,0,.35)';e.innerHTML='<b style="color:#d4a017;letter-spacing:.12em;font-size:10px">UNRATED DUEL</b><br>'+(T[m.why]||T.other);document.body.appendChild(e);e.onclick=()=>e.remove();setTimeout(()=>e.remove(),10000)}
 function promoToast(nt){setTimeout(()=>{const e=document.createElement('div');e.id='mt';e.innerHTML=`<div><div style="font-size:9px;letter-spacing:.15em;color:#d4a017">PROMOTED</div><b>${nt.k} ${nt.n}</b></div>`;document.body.appendChild(e);setTimeout(()=>e.remove(),3800)},1200)}
 function ratingFromServer(m){if(!acct||!(m.e>0))return;const ot=titleOf(prof.elo);prof.elo=m.e|0;prof.rated=m.r|0;prof.pavg=prof.rated?+((prof.par||0)/prof.rated).toFixed(2):0;const nt=titleOf(prof.elo);if(TTL.indexOf(nt)>TTL.indexOf(ot))promoToast(nt);setTimeout(osamaSync,1200)}
 function recordMatch(win,rk,x){if(rkd){prof.played++;if(win)prof.wins++;else prof.losses++;if(rk)prof.ranks[rk]=(prof.ranks[rk]||0)+1}
@@ -611,7 +614,8 @@ function medalGrid(){const M=prof.med||{},n=MD.filter(x=>M[x.id]).length;return`
 function medalRow(){const M=prof.med||{},e=MD.filter(x=>M[x.id]).sort((a,b)=>M[b.id]-M[a.id]);return`<div style="width:min(350px,94vw);margin-bottom:8px"><div style="font-size:9px">MEDALS EARNED · ${e.length} / ${MD.length}</div>`+(e.length?`<div style="display:flex;gap:8px;overflow-x:auto;touch-action:pan-x;padding:4px 0">${e.map(x=>`<div class="md" style="min-width:62px">${medalSVG(x)}<span>${x.n}</span><span style="opacity:.7">${new Date(M[x.id]).toLocaleDateString()}</span></div>`).join('')}</div>`:'<p style="margin:4px 0">No medals yet. Win duels to earn them.</p>')+'</div>'}
 function medalInfo(id){const x=MD.find(m=>m.id===id),t=(prof.med||{})[id],e=$('#mdd');if(e)e.innerHTML=`<b style="color:var(--ink)">${x.n}</b> · ${x.t}<br>${x.d}<br><i>${t?'Earned '+new Date(t).toLocaleDateString():'Locked'}</i>`}
 function medalToast(ids){ids.forEach((id,j)=>setTimeout(()=>{const x=MD.find(m=>m.id===id),e=document.createElement('div');e.id='mt';e.innerHTML=medalSVG(x)+`<div><div style="font-size:9px;letter-spacing:.15em;color:#d4a017">MEDAL EARNED</div><b>${x.n}</b></div>`;document.body.appendChild(e);setTimeout(()=>e.remove(),3800)},1500+j*4000))}
-function medalCheck(win,forfeit){const P=prof;P.med=P.med||{};P.vs=P.vs||[];P.riv=P.riv||{};P.tw=P.tw||[];const g=[],real=mode==='online'&&oppProf&&oppProf.uid&&!forfeit,u=real?oppProf.uid:null;
+function medalCheck(win,forfeit){medalCheck0(win,forfeit);if(prof.med&&Array.isArray(prof.medVoid))for(const k of prof.medVoid)delete prof.med[k]}
+function medalCheck0(win,forfeit){const P=prof;P.med=P.med||{};P.vs=P.vs||[];P.riv=P.riv||{};P.tw=P.tw||[];const g=[],real=mode==='online'&&oppProf&&oppProf.uid&&!forfeit,u=real?oppProf.uid:null;
 if(mode==='practice'&&win){if(lvl===1)g.push('sensei');if(lvl===2)g.push('elite')}
 if(real){if(win){g.push('first');if(!P.vs.includes(u)){P.vs.push(u);if(P.vs.length>300)P.vs.shift()}if(P.vs.length>=10)g.push('ten');if(oppW===0&&mstats.ex===0)g.push('unbroken');if(oppW===1)g.push('comeback');if(mstats.cmb>=5)g.push('exec');if(rkd&&acct&&oppProf.elo>=(P.elo||1000)+150)g.push('under')}
 const r=P.riv[u]=(P.riv[u]||0)+1,ks=Object.keys(P.riv);if(ks.length>40)delete P.riv[ks[0]];if(r>=5)g.push('riv');if(rkd&&acct&&mstats.c3)g.push('three')}
@@ -722,7 +726,7 @@ async function online(code,opt){
   };
   if(acct&&typeof topUid==='function'){try{osamaUid=(await topUid())||'-'}catch(e){}}
   let tok='';if(acct&&auth&&auth.currentUser){try{tok=await auth.currentUser.getIdToken()}catch(e){}}
-  const hello={tok,br:(prof&&prof.br)||'sumi',rk:rkd?1:0,name:acct?prof.name:'',cc:acct?prof.cc:'',uid:acct?acct.uid:null,elo:prof.elo,av:acct?(prof.av||''):'',ik:myInk()};
+  const hello={tok,dv:devId(),br:(prof&&prof.br)||'sumi',rk:rkd?1:0,name:acct?prof.name:'',cc:acct?prof.cc:'',uid:acct?acct.uid:null,elo:prof.elo,av:acct?(prof.av||''):'',ik:myInk()};
   try{ws=new WebSocket(url)}catch(e){status('Could not reach the game server');return}
   const to=setTimeout(()=>{if(!closed&&ws&&ws.readyState!==1){status('Could not reach the game server');if(opt&&opt.mm)opt.mm()}},12000);
   ws.onopen=()=>{clearTimeout(to);status('Joining…');send({t:'join',room:code,hello});lastPong=now();
@@ -754,6 +758,7 @@ async function online(code,opt){
     case'pu':puMsg(m);break;
     case'over':finHow=(m.how==='parry'||m.how==='combo')?m.how:'';end(!!m.win);break;
     case'elo':ratingFromServer(m);break;
+    case'unr':rkd=false;unrNote(m);break;
     }};
 }
 function check(){}
