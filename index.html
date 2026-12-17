@@ -576,7 +576,7 @@ if($('#lbk'))$('#lbk').onclick=blockedScreen;$('#lda').onclick=deleteScreen}
 const LVL=[{n:'Amateur',react:[2200,4200],gap:[1800,2400],dmg:[5,9],blk:.15,mv:0,cb:0,cmax:0,cg:[400,200]},{n:'Sensei',react:[1300,2600],gap:[1100,1800],dmg:[5,14],blk:.3,mv:.3,cb:.2,cmax:2,cg:[440,220]},{n:'Elite',react:[700,1500],gap:[650,900],dmg:[7,13],blk:.45,mv:.35,cb:.4,cmax:3,cg:[300,180]}];
 let lvl=1;
 function practiceMenu(msg){camStop();phase='menu';ov.className='';setArt('practice');
-ov.innerHTML=`<h1 style="font-size:26px">Practice</h1><p>Choose your opponent</p>${CAMOK?`<button class="sm" id="cmb">Controls: ${inputCam?'Camera':'Touch'} · tap to switch</button>${camHint()}`:''}<button id="l0">Amateur</button><button id="l1">Sensei</button><button class="p" id="l2">Elite</button><p style="color:var(--red);text-transform:none;letter-spacing:.02em;min-height:14px;margin:0;max-width:280px">${esc(typeof msg==='string'?msg:'')}</p><button id="bk">Back</button>`;
+ov.innerHTML=`<h1 style="font-size:26px">Practice</h1><p>Choose your opponent</p>${CAMOK?`<button class="sm" id="cmb">Controls: ${inputCam?'Camera':'Touch'} · tap to switch</button>${camHint()}`:'<p style="text-transform:none;letter-spacing:.02em;font-size:11px;margin:0">Camera controls need a secure (https) page.</p>'}<button id="l0">Amateur</button><button id="l1">Sensei</button><button class="p" id="l2">Elite</button><p style="color:var(--red);text-transform:none;letter-spacing:.02em;min-height:14px;margin:0;max-width:280px">${esc(typeof msg==='string'?msg:'')}</p><button id="bk">Back</button>`;
 [0,1,2].forEach(k=>{$('#l'+k).onclick=()=>practice(k)});if($('#cmb'))$('#cmb').onclick=()=>camToggle(practiceMenu);$('#bk').onclick=menu}
 function inviteLink(code){return location.href.split('#')[0].split('?')[0]+'?join='+code}
 function copyText(t){const fb=()=>{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove()};
@@ -1009,7 +1009,7 @@ let inputCam=false,camS=null,camV=null,camLM=null,camRun=false,camBusy=null,camG
 const CAM_ONLINE=false;/* camera in online duels: off for now, practice only */
 async function camToggle(redo){const b=document.getElementById('cmb');if(inputCam){inputCam=false;redo();return}b.textContent='Starting camera…';b.disabled=true;const ok=await camStart();camStop();if(ok){inputCam=true;redo()}else redo('Camera unavailable. Allow camera access and try again.')}
 const camHint=()=>inputCam?'<p style="text-transform:none;letter-spacing:.02em;font-size:11px;line-height:1.4;max-width:290px;margin:0">Hold the phone in one hand, other hand behind it. Two fingers up = brush, open palm = guard.</p>':'';
-const CAMOK=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+const CAMOK=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);let camMir=false;
 function camEvt(type,x,y,guard){const e=new PointerEvent(type,{pointerId:9001,pointerType:'touch',clientX:x,clientY:y,bubbles:true,cancelable:true});e.cam=1;if(guard)e.camGuard=1;cv.dispatchEvent(e)}
 async function camLoad(){if(camLM)return;const B='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',V=await import(B+'/vision_bundle.mjs'),fs=await V.FilesetResolver.forVisionTasks(B+'/wasm'),M='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 for(const d of['GPU','CPU']){try{camLM=await V.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:M,delegate:d},runningMode:'VIDEO',numHands:1});return}catch(e){}}throw new Error('model')}
@@ -1018,14 +1018,14 @@ function camStart(){if(camRun)return Promise.resolve(true);if(camBusy)return cam
 camS=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}},audio:false});
 if(!camV){camV=document.createElement('video');camV.setAttribute('playsinline','');camV.muted=true;camV.style.cssText='position:fixed;top:8px;right:8px;width:84px;border-radius:6px;opacity:.5;pointer-events:none;z-index:5;display:none';document.body.appendChild(camV);
 camDot=document.createElement('div');camDot.style.cssText='position:fixed;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid #000;border-radius:50%;pointer-events:none;z-index:5;display:none';document.body.appendChild(camDot)}
-camV.srcObject=camS;await camV.play();camV.style.display='block';await camLoad();if(!camS)return false;camRun=true;camLast=-1;requestAnimationFrame(camLoop);return true}catch(e){camStop();return false}finally{camBusy=null}})();return camBusy}
+{const st=camS.getVideoTracks()[0].getSettings();camMir=st.facingMode==='user'||(!st.facingMode&&!(window.matchMedia&&matchMedia('(pointer:coarse)').matches))}camV.style.transform=camMir?'scaleX(-1)':'none';camV.srcObject=camS;await camV.play();camV.style.display='block';await camLoad();if(!camS)return false;camRun=true;camLast=-1;requestAnimationFrame(camLoop);return true}catch(e){camStop();return false}finally{camBusy=null}})();return camBusy}
 const camD=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const camExt=(p,t,pi,m)=>camD(p[t],p[0])>camD(p[m],p[0])*1.6&&camD(p[t],p[0])>camD(p[pi],p[0]);
 function camLoop(){if(!camRun)return;requestAnimationFrame(camLoop);const v=camV;if(!camLM||v.readyState<2||v.currentTime===camLast)return;camLast=v.currentTime;
 let g='none',x=0,y=0,has=false;
 try{const r=camLM.detectForVideo(v,performance.now()),p=r.landmarks&&r.landmarks[0];
 if(p){has=true;const i=camExt(p,8,6,5),m=camExt(p,12,10,9),n=camExt(p,16,14,13),k=camExt(p,20,18,17),vw=v.videoWidth||640,vh=v.videoHeight||480,sc=Math.max(innerWidth/vw,innerHeight/vh)*1.1,
-mp=q=>({x:(q.x-.5)*vw*sc+innerWidth/2,y:(q.y-.5)*vh*sc+innerHeight/2});let q;
+mp=q=>({x:((camMir?1-q.x:q.x)-.5)*vw*sc+innerWidth/2,y:(q.y-.5)*vh*sc+innerHeight/2});let q;
 if(i&&m&&n&&k){g='palm';q=mp({x:(p[0].x+p[9].x)/2,y:(p[0].y+p[9].y)/2})}
 else if(i&&m&&!n&&!k){g='seal';q=mp({x:(p[8].x+p[12].x)/2,y:(p[8].y+p[12].y)/2})}
 else q=mp(p[9]);x=q.x;y=q.y}}catch(e){return}
